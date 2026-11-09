@@ -101,6 +101,7 @@ OPTIONS:
   -c, --crl                      Enable CRL fetching and revocation checking
   --only-sans                    Output ONLY a space-separated list of CN + SANs
   --ip <IP>                      Override the target IP address to connect to (IPv4 or IPv6)
+  --timeout <SECONDS>            Total timeout value for network operations (curl and openssl)
   -4                             Force IPv4 resolution and connection
   -6                             Force IPv6 resolution and connection
   --print-crt                    Include/print the raw PEM-encoded certificate
@@ -119,6 +120,9 @@ EXAMPLES:
   # Force connection using IPv4 or IPv6
   ./cert-info.sh -4 www.geant.org
   ./cert-info.sh -6 www.geant.org
+
+  # Specify a timeout for connection operations
+  ./cert-info.sh --timeout 10 www.geant.org
 
   # Print certificate details along with the PEM certificate
   ./cert-info.sh --print-crt www.geant.org

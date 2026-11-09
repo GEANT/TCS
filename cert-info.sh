@@ -32,6 +32,7 @@ OPTIONS:
   -c, --crl                      Enable CRL fetching and revocation checking
   --only-sans                    Output ONLY a space-separated list of CN + SANs
   --ip <IP>                      Override the target IP address to connect to (IPv4 or IPv6)
+  --timeout <SECONDS>            Total timeout value for network operations (curl and openssl)
   -4                             Force IPv4 resolution and connection
   -6                             Force IPv6 resolution and connection
   --print-crt                    Include/print the raw PEM-encoded certificate
@@ -50,6 +51,9 @@ EXAMPLES:
   # Force connection using IPv4 or IPv6
   ./$SCRIPT_NAME -4 www.geant.org
   ./$SCRIPT_NAME -6 www.geant.org
+
+  # Specify a timeout for connection operations
+  ./$SCRIPT_NAME --timeout 10 www.geant.org
 
   # Print certificate details along with the PEM certificate
   ./$SCRIPT_NAME --print-crt www.geant.org
@@ -88,6 +92,7 @@ OUTPUT_JSON=0
 PRINT_CRT=0
 OVERRIDE_IP=""
 IP_VERSION_FLAG=""
+TIMEOUT_VAL=""
 INPUT=""
 CONNECTED_IP=""
 
@@ -139,6 +144,14 @@ while [[ $# -gt 0 ]]; do
                 handle_error "Argument '--ip' requires a non-empty IP address value."
             fi
             ;;
+        --timeout)
+            if [ -n "$2" ] && [[ ! "$2" =~ ^- ]]; then
+                TIMEOUT_VAL="$2"
+                shift 2
+            else
+                handle_error "Argument '--timeout' requires a non-empty timeout value in seconds."
+            fi
+            ;;
         -h|--help)
             print_help
             exit 0
@@ -153,6 +166,11 @@ while [[ $# -gt 0 ]]; do
             ;;
     esac
 done
+
+# Validate availability of the timeout binary if a timeout is requested
+if [ -n "$TIMEOUT_VAL" ] && ! command -v timeout >/dev/null 2>&1; then
+    handle_error "The 'timeout' utility is required for --timeout but is not available on this system."
+fi
 
 # If no input parameter was passed, check if stdin is piped
 if [ -z "$INPUT" ]; then
@@ -277,6 +295,9 @@ else
         if [ -n "$CLEAN_IP" ]; then
             CURL_ARGS+=(--resolve "${HOST}:${PORT}:${CURL_RESOLVE_IP}")
         fi
+        if [ -n "$TIMEOUT_VAL" ]; then
+            CURL_ARGS+=(--max-time "$TIMEOUT_VAL")
+        fi
 
         CONNECTED_IP=$(curl "${CURL_ARGS[@]}" -w "%{remote_ip}" "$INPUT" -o "$TMP_DIR/downloaded_raw" 2>/dev/null)
         if [ $? -ne 0 ] || [ ! -s "$TMP_DIR/downloaded_raw" ]; then
@@ -295,8 +316,13 @@ else
         fi
         OPENSSL_ARGS+=("${STARTTLS_CMD[@]}")
 
-        # Capture OpenSSL output to extract connected IP and certificate payload
-        SCLIENT_OUT=$(echo Q | openssl s_client "${OPENSSL_ARGS[@]}" 2>&1)
+        # Execute openssl s_client with an optional timeout wrapper
+        if [ -n "$TIMEOUT_VAL" ]; then
+            SCLIENT_OUT=$(timeout "$TIMEOUT_VAL" bash -c "echo Q | openssl s_client ${OPENSSL_ARGS[*]}" 2>&1)
+        else
+            SCLIENT_OUT=$(echo Q | openssl s_client "${OPENSSL_ARGS[@]}" 2>&1)
+        fi
+
         echo "$SCLIENT_OUT" | openssl x509 -outform PEM > "$CERT_FILE" 2>/dev/null
 
         # Parse connected IP directly from OpenSSL stderr/stdout output
@@ -424,6 +450,9 @@ if [ -n "$CRL_URL" ]; then
         CRL_CURL_ARGS=(-s -L)
         if [ -n "$CURL_IP_FLAG" ]; then
             CRL_CURL_ARGS+=("$CURL_IP_FLAG")
+        fi
+        if [ -n "$TIMEOUT_VAL" ]; then
+            CRL_CURL_ARGS+=(--max-time "$TIMEOUT_VAL")
         fi
 
         if curl "${CRL_CURL_ARGS[@]}" "$CRL_URL" -o "$TMP_CRL"; then
