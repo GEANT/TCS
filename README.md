@@ -4,8 +4,7 @@ Helper scripts for
 [GÉANT TCS (Trusted Certificate
 Service)](https://security.geant.org/trusted-certificate-services/).
 
-
-# genx509.sh
+## genx509.sh
 
 ```console
 Usage: genx509.sh <common_name> [san_1 san_2 ... san_n]
@@ -72,7 +71,7 @@ MEQCID6XrNmVbNbeCRVKLc86vt8OctIyhzfH0OPiGbYtLRBQAiAK2RRYJspGnYvT
 -----END CERTIFICATE REQUEST-----
 ```
 
-# cert-info.sh
+## cert-info.sh
 
 ```console
 Usage: cert-info.sh [OPTIONS] [TARGET]
@@ -242,10 +241,9 @@ debian@trixie ~$ ./cert-info.sh --crl --json perun.test.eduteams.org
 }
 ```
 
-# Combining things
+## Combining things
 
 The `genx509.sh` and `cert-info.sh` script can be combined:
-
 
 ```console
 # Fetch info on a current cert, and generate a new key and CSR using the
