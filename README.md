@@ -4,8 +4,7 @@ Helper scripts for
 [GÉANT TCS (Trusted Certificate
 Service)](https://security.geant.org/trusted-certificate-services/).
 
-
-# genx509.sh
+## genx509.sh
 
 ```console
 Usage: genx509.sh <common_name> [san_1 san_2 ... san_n]
@@ -72,13 +71,14 @@ MEQCID6XrNmVbNbeCRVKLc86vt8OctIyhzfH0OPiGbYtLRBQAiAK2RRYJspGnYvT
 -----END CERTIFICATE REQUEST-----
 ```
 
-# cert-info.sh
+## cert-info.sh
 
 ```console
 Usage: cert-info.sh [OPTIONS] [TARGET]
 
 Inspects X.509 certificate details (from stdin, a file, web endpoint, or mail server).
-Optionally checks if the certificate has been revoked using its embedded CRL.
+Shows the certificate's public-key algorithm and size or curve.
+Optionally checks if the certificate's serial appears in its embedded CRL.
 
 TARGET:
   -                              Read PEM-encoded certificate from stdin
@@ -98,56 +98,49 @@ TARGET:
   ftps://ftp.domain.com          FTPS implicit TLS endpoint (defaults to port 990)
 
 OPTIONS:
-  -c, --crl                      Enable CRL fetching and revocation checking
+  -c, --crl                      Enable CRL fetching and serial-number checking
   --only-sans                    Output ONLY a space-separated list of CN + SANs
-  --ip <IP>                      Override the target IP address to connect to (IPv4 or IPv6)
-  --timeout <SECONDS>            Total timeout value for network operations (curl and openssl)
+  --ip <IP>                      Override the target IP address to connect to
+  --timeout <SECONDS>            Timeout for individual network operations
   -4                             Force IPv4 resolution and connection
   -6                             Force IPv6 resolution and connection
   --print-crt                    Include/print the raw PEM-encoded certificate
-  -j, --json                     Output structured JSON (suppresses all other output)
+  -j, --json                     Output structured JSON
   -h, --help                     Show this help message and exit
 
 EXAMPLES:
-  # Read certificate from stdin
   cat cert.pem | ./cert-info.sh
   cat cert.pem | ./cert-info.sh -
 
-  # Output details as structured JSON
   ./cert-info.sh --json www.geant.org
   ./cert-info.sh -j -c www.geant.org
 
-  # Force connection using IPv4 or IPv6
   ./cert-info.sh -4 www.geant.org
   ./cert-info.sh -6 www.geant.org
-
-  # Specify a timeout for connection operations
   ./cert-info.sh --timeout 10 www.geant.org
-
-  # Print certificate details along with the PEM certificate
   ./cert-info.sh --print-crt www.geant.org
 
-  # Inspect using various protocol schemes
   ./cert-info.sh imaps://imap.domain.com
   ./cert-info.sh pop3s://pop.domain.com
   ./cert-info.sh ldaps://ldap.domain.com:636
   ./cert-info.sh ftps://ftp.domain.com
 
-  # Override IP connection endpoint with IPv4 or IPv6
   ./cert-info.sh --ip 192.168.1.50 www.geant.org
   ./cert-info.sh --ip 2001:db8::1 www.geant.org
 
-  # Print only CN and SANs space-separated on a single line
   ./cert-info.sh --only-sans www.geant.org
 
-  # Print certificate details AND check CRL revocation status
   ./cert-info.sh -c www.geant.org
   ./cert-info.sh --crl /etc/ssl/certs/server.pem
 
 EXIT CODES:
-  0 - Success (Certificate valid, or NOT revoked when -c is specified)
-  1 - Error encountered (missing file, network failure, missing CRL)
-  2 - Certificate IS revoked (when -c is specified)
+  0 - Successfully inspected; serial not found in CRL if -c was specified
+  1 - Error encountered
+  2 - Certificate serial found in the CRL
+
+NOTE:
+  This script does not validate the certificate trust chain or hostname.
+  The CRL signature and freshness are not verified.
 ```
 
 Examples:
@@ -160,60 +153,65 @@ debian@trixie ~$ ./cert-info.sh --crl -4 www.geant.org
 [+] Subject CN: www.geant.org
 [+] Issuer: CN=GEANT TLS RSA 1,O=Hellenic Academic and Research Institutions CA,C=GR
 [+] Issuer CN: GEANT TLS RSA 1
-[+] Valid Dates: 2025-11-26T11:50:19Z to 2026-11-26T11:50:19Z
-[+] Certificate Serial Number: 542bfb96e6dea4458696fad63454d6c2
+[+] Valid Dates: 2026-11-10T04:34:18Z to 2027-05-28T04:34:17Z
+[+] Certificate Serial Number: 2279e2c5ae46e8afd677299048850201
+[+] Public Key: RSA 2048
 [+] CN and Subject Alt Names (Line-Separated):
     - www.geant.org
-    - xn--gant-bpa.org
-    - educonf.geant.org
-    - stage.geant.org
-    - jobsboard.geant.org
-    - itservices.geant.org
+    - geant.org
     - prod.geant.org
     - intranet.africaconnect2.net
-    - intranet.geant.net
+    - educonf.geant.org
+    - itservices.geant.org
     - dev.geant.org
-    - geant.org
+    - intranet.geant.net
     - intranet.geant.org
-[+] CN and Subject Alt Names (Space-Separated): www.geant.org xn--gant-bpa.org educonf.geant.org stage.geant.org jobsboard.geant.org itservices.geant.org prod.geant.org intranet.africaconnect2.net intranet.geant.net dev.geant.org geant.org intranet.geant.org
+    - stage.geant.org
+    - xn--gant-bpa.org
+    - jobsboard.geant.org
+[+] CN and Subject Alt Names (Space-Separated): www.geant.org geant.org prod.geant.org intranet.africaconnect2.net educonf.geant.org itservices.geant.org dev.geant.org intranet.geant.net intranet.geant.org stage.geant.org xn--gant-bpa.org jobsboard.geant.org
 [+] Found CRL URL: http://crl.harica.gr/HARICA-GEANT-TLS-R1.crl
 [+] Fetching CRL...
 [+] Parsing CRL and searching for serial number...
-[+] Total Revoked Entries in CRL: 198700
-[+] Certificate with serial 542bfb96e6dea4458696fad63454d6c2 is not in revocation list
+[+] Total Revoked Entries in CRL: 119351
+[+] Certificate with serial 2279e2c5ae46e8afd677299048850201 is not in revocation list
 ```
 
 ```console
 debian@forky ~$ ./cert-info.sh --crl -6 --print-crt www.geant.org --json
 {
   "crl": "http://crl.harica.gr/HARICA-GEANT-TLS-R1.crl",
-  "crl_entries": 198700,
-  "crl_file_size": 9585043,
-  "crt": "-----BEGIN CERTIFICATE-----\nMIIHRDCCBaygAwIBAgIQVCv7lubepEWGlvrWNFTWwjANBgkqhkiG9w0BAQsFADBg\nMQswCQYDVQQGEwJHUjE3MDUGA1UECgwuSGVsbGVuaWMgQWNhZGVtaWMgYW5kIFJl\nc2VhcmNoIEluc3RpdHV0aW9ucyBDQTEYMBYGA1UEAwwPR0VBTlQgVExTIFJTQSAx\nMB4XDTI1MTEyNjExNTAxOVoXDTI2MTEyNjExNTAxOVowGDEWMBQGA1UEAwwNd3d3\nLmdlYW50Lm9yZzCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBALLeGIPv\n8P15nt6vOdHn0qOipwAa6vtUzBdh5L2SfhOf9wtx/jR/9ECkxsImTIOj3Ls/edRD\ncRvTqEBvQPXCvT8fUCK1yE8Yci7dDaNUz2jhG7AqIuFETVMlW7jcQLTyGkHlcHI7\nUjlx9W0kiDjeIhqVELqKaPa56gXTmD63Pbv9BjnLtnpFD+YIrS4G/Qp+7eXr/0SE\nYYxZjztpGnS9j3MNZM4gtdyltxapP2ZI3qT6yPOIA4sHvdaME2ps6dQSHl5tGgqw\nhk0Aqo+R/GYdyOLFfiBDd/Fa/nCOhBtWlb36HpnnpaI6QSea3b8KlGZKt7b3lWGj\nFUfxdcK+83CKcqECAwEAAaOCA8AwggO8MB8GA1UdIwQYMBaAFIYBcj+MqXDiMQZT\nFs4BX1t5yDw7MG8GCCsGAQUFBwEBBGMwYTA4BggrBgEFBQcwAoYsaHR0cDovL2Ny\ndC5oYXJpY2EuZ3IvSEFSSUNBLUdFQU5ULVRMUy1SMS5jZXIwJQYIKwYBBQUHMAGG\nGWh0dHA6Ly9vY3NwLXRscy5oYXJpY2EuZ3IwgeoGA1UdEQSB4jCB34INd3d3Lmdl\nYW50Lm9yZ4IQeG4tLWdhbnQtYnBhLm9yZ4IRZWR1Y29uZi5nZWFudC5vcmeCD3N0\nYWdlLmdlYW50Lm9yZ4ITam9ic2JvYXJkLmdlYW50Lm9yZ4IUaXRzZXJ2aWNlcy5n\nZWFudC5vcmeCDnByb2QuZ2VhbnQub3JnghtpbnRyYW5ldC5hZnJpY2Fjb25uZWN0\nMi5uZXSCEmludHJhbmV0LmdlYW50Lm5ldIINZGV2LmdlYW50Lm9yZ4IJZ2VhbnQu\nb3JnghJpbnRyYW5ldC5nZWFudC5vcmcwLQYDVR0gBCYwJDAIBgZngQwBAgEwCAYG\nBACPegEGMA4GDCsGAQQBgc8RAQEBATAdBgNVHSUEFjAUBggrBgEFBQcDAgYIKwYB\nBQUHAwEwPQYDVR0fBDYwNDAyoDCgLoYsaHR0cDovL2NybC5oYXJpY2EuZ3IvSEFS\nSUNBLUdFQU5ULVRMUy1SMS5jcmwwHQYDVR0OBBYEFBpwAX5W/vtona9d6nTh1LxX\nXkGcMA4GA1UdDwEB/wQEAwIFoDCCAX0GCisGAQQB1nkCBAIEggFtBIIBaQFnAHYA\nr2eIO1ewTt2Pptl+9i6o64EKx3Fg8CReVdYML+eFhzoAAAGawAk3ZwAABAMARzBF\nAiAdeTup4DY1Ynk+1ZpNiZaencOyPUtbvSSkvsuXrytAMAIhAMVq+kWptEdmQQJi\nYZjvV4AMi5myH8su6iCJF2X6RnKEAHUA2AlVO5RPev/IFhlvlE+Fq7D4/F6HVSYP\nFdEucrtFSxQAAAGawAk3PAAABAMARjBEAiA79iXbGtouLLAPzSA+feW4cGLWCBWn\n2VbkPvofv67cNgIgQSgfBo0DgQII2F9EZgf2TXE3dIoSGs7d08K6JCyIzwkAdgCs\nqzBwbOvshDH0E9L0kV8RHkIkQ7HypoxPPCs7px4CwwAAAZrACTduAAAEAwBHMEUC\nIQCAmJ4wkbKCsYpJ3RPBHpoeDZLKimSes9eTq/TglyE7ZwIgGZ1HPvOfx79D2XIV\n/oiW1YgrychH5/pYQicGIAkx/AIwDQYJKoZIhvcNAQELBQADggGBAHzS60j+VScI\nkU1aa6848xl3Qp5chgADCxlAu6MDfqiAXmG3y9HXFOHnVPfI0VcBotVSw5+hGNjr\nOUuadYyx/K6PRwdg0SMPX+eENAG2JAcDdlnszu61HpVcokdESM/qQ3loVOgVo+W8\naX9eOZXZp3lAPAto8IDlXSzcHPvlY5YgVpE/aHUyQ/zD7EZKfKoAcGvVzp5ZGbIn\ndIGUNoXCxYMXd0meEwv5L4t2avkH0kasXoNtTTdsBHxkxVduYZNRx+BEf1269RPv\nvRK4zFbmnzN3BuaXolHhkZkTDd8nBsDMXfl7bqncQSPgC9I6XkhszvyVrD+VU+Ad\nwdVntFLLs60eB6+RYjP0a7vrCcWXgHNB7l/nYCyESh9612GYaAlylX3EffVHjXTf\nVSa1BOffHRRO9OcEHD8/vpY23E7lzsBO83KWpTpG3aGM7Xep6bR/kKSMmju4v6bk\nQqzR0y+qpqj+xm7vrXR/CKrieaAH3DVZw3rfCSHlpOUGuGIVuPmZMg==\n-----END CERTIFICATE-----",
-  "ip": "2606:4700:7::a29f:872a",
+  "crl_entries": 119351,
+  "crl_file_size": 5713812,
+  "crt": "-----BEGIN CERTIFICATE-----\nMIIHHjCCBYagAwIBAgIQInnixa5G6K/WdymQSIUCATANBgkqhkiG9w0BAQsFADBg\nMQswCQYDVQQGEwJHUjE3MDUGA1UECgwuSGVsbGVuaWMgQWNhZGVtaWMgYW5kIFJl\nc2VhcmNoIEluc3RpdHV0aW9ucyBDQTEYMBYGA1UEAwwPR0VBTlQgVExTIFJTQSAx\nMB4XDTI2MTExMDA0MzQxOFoXDTI3MDUyODA0MzQxN1owGDEWMBQGA1UEAwwNd3d3\nLmdlYW50Lm9yZzCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBALLeGIPv\n8P15nt6vOdHn0qOipwAa6vtUzBdh5L2SfhOf9wtx/jR/9ECkxsImTIOj3Ls/edRD\ncRvTqEBvQPXCvT8fUCK1yE8Yci7dDaNUz2jhG7AqIuFETVMlW7jcQLTyGkHlcHI7\nUjlx9W0kiDjeIhqVELqKaPa56gXTmD63Pbv9BjnLtnpFD+YIrS4G/Qp+7eXr/0SE\nYYxZjztpGnS9j3MNZM4gtdyltxapP2ZI3qT6yPOIA4sHvdaME2ps6dQSHl5tGgqw\nhk0Aqo+R/GYdyOLFfiBDd/Fa/nCOhBtWlb36HpnnpaI6QSea3b8KlGZKt7b3lWGj\nFUfxdcK+83CKcqECAwEAAaOCA5owggOWMB8GA1UdIwQYMBaAFIYBcj+MqXDiMQZT\nFs4BX1t5yDw7MEgGCCsGAQUFBwEBBDwwOjA4BggrBgEFBQcwAoYsaHR0cDovL2Ny\ndC5oYXJpY2EuZ3IvSEFSSUNBLUdFQU5ULVRMUy1SMS5jZXIwgeoGA1UdEQSB4jCB\n34INd3d3LmdlYW50Lm9yZ4IJZ2VhbnQub3Jngg5wcm9kLmdlYW50Lm9yZ4IbaW50\ncmFuZXQuYWZyaWNhY29ubmVjdDIubmV0ghFlZHVjb25mLmdlYW50Lm9yZ4IUaXRz\nZXJ2aWNlcy5nZWFudC5vcmeCDWRldi5nZWFudC5vcmeCEmludHJhbmV0LmdlYW50\nLm5ldIISaW50cmFuZXQuZ2VhbnQub3Jngg9zdGFnZS5nZWFudC5vcmeCEHhuLS1n\nYW50LWJwYS5vcmeCE2pvYnNib2FyZC5nZWFudC5vcmcwLQYDVR0gBCYwJDAIBgZn\ngQwBAgEwCAYGBACPegEGMA4GDCsGAQQBgc8RAQEBATAdBgNVHSUEFjAUBggrBgEF\nBQcDAgYIKwYBBQUHAwEwPQYDVR0fBDYwNDAyoDCgLoYsaHR0cDovL2NybC5oYXJp\nY2EuZ3IvSEFSSUNBLUdFQU5ULVRMUy1SMS5jcmwwHQYDVR0OBBYEFBpwAX5W/vto\nna9d6nTh1LxXXkGcMA4GA1UdDwEB/wQEAwIFoDCCAX4GCisGAQQB1nkCBAIEggFu\nBIIBagFoAHYARqI5Z8YNtkaHxm89+ZmUdpOmphEghFfVVefj0KHZtkYAAAGhw8V3\nJgAABAMARzBFAiB76ss8M1XtG5f40Y1xy9n9gx8fnJu3EZ4bkk2xSGwoHQIhAIfR\npmaxe9Bl463+CRgLg+/U2Id8g0pvK/WoCPMk/9cxAHcA1tWNqdAXU/NqSqDHV0kC\nr+vH3CzTjNn3ZMgMiRkenwIAAAGhw8V3IQAABAMASDBGAiEA5BleYXd5DddHwiIi\ntXU45oMmRprdyNeuhy587/mQ3KMCIQCzpERPBHgQ8Srf1gY7YgXuhy+UbihWxMKU\nnM4piB2BigB1AExj3JjlnB2riPYeij3ero+rRKM3e1+blMP7oZz8wb4mAAABocPF\nd0cAAAQDAEYwRAIgA2553WxVxJ4hhESVvm1V0uDKPzonrqC3C6RGIriJrW4CIGS/\nlYMdAaBn0W2EORzF7m+uqybcMgQU7E3V/w8T3u80MA0GCSqGSIb3DQEBCwUAA4IB\ngQAeiG5uQCOLCewLRKl/pmPRZY8FJcAnMlolC6FVUII7kA82u2UHUwr+tK4uRLj4\naMvvSVIFnGNJOGfcK9gLPVLjaUUDzqvEHuN1Koaxz0a7lpqo8pBPwD3Acjq7e37+\nmd6WXWg6bu4rrVxSGo0rWyXM5WYaJpPeqyBcLEQWGx7P98KyMUCr/DuXePCmrPiF\n9f+wOFbg6k5ZFCY+tdMxAWWMvZLPh7vfMMnj6hfQLL/TxtlsYdW0zk6qT+DtxWU3\nD0ogb96Uz4Bbl0Ps8PSef0gNFTyUewB6v0WvM7g9d6+yLLOTBkF3+499a0QcRV+l\ngD14g1atfeoKX06SV2CYfe7tpsqCFFoW0E6ycoQGQoq8/njG1eK2xcjWC8eJ1k9U\n5Iz4nd73tJ2JRNddwuGV8wAhW+xx2Sds9Ae+gHKOsx47RQf5qR+vtM2Rwi/Mqngi\nWSj0Yhpi6QsO23oB6YGeIxwswcbhUPyTreF5wEnjcotXhpqzv+ggmUibOXcTwIEa\nRbY=\n-----END CERTIFICATE-----",
+  "ip": "2606:4700:7::a29f:862a",
   "issuer": "CN=GEANT TLS RSA 1,O=Hellenic Academic and Research Institutions CA,C=GR",
   "issuer_cn": "GEANT TLS RSA 1",
-  "not_after": "2026-11-26T11:50:19Z",
-  "not_before": "2025-11-26T11:50:19Z",
+  "not_after": "2027-05-28T04:34:17Z",
+  "not_before": "2026-11-10T04:34:18Z",
+  "public_key": "RSA 2048",
+  "public_key_algorithm": "rsaEncryption",
+  "public_key_bits": 2048,
+  "public_key_curve": "",
   "revoked": false,
-  "serial": "542bfb96e6dea4458696fad63454d6c2",
+  "serial": "2279e2c5ae46e8afd677299048850201",
   "subject": "CN=www.geant.org",
   "subject_alt_names": [
     "www.geant.org",
-    "xn--gant-bpa.org",
-    "educonf.geant.org",
-    "stage.geant.org",
-    "jobsboard.geant.org",
-    "itservices.geant.org",
+    "geant.org",
     "prod.geant.org",
     "intranet.africaconnect2.net",
-    "intranet.geant.net",
+    "educonf.geant.org",
+    "itservices.geant.org",
     "dev.geant.org",
-    "geant.org",
-    "intranet.geant.org"
+    "intranet.geant.net",
+    "intranet.geant.org",
+    "stage.geant.org",
+    "xn--gant-bpa.org",
+    "jobsboard.geant.org"
   ],
   "subject_cn": "www.geant.org",
-  "timestamp": "2026-07-29T16:37:59Z"
+  "timestamp": "2026-12-04T09:55:13Z"
 }
 ```
 
@@ -221,31 +219,31 @@ debian@forky ~$ ./cert-info.sh --crl -6 --print-crt www.geant.org --json
 debian@trixie ~$ ./cert-info.sh --crl --json perun.test.eduteams.org
 {
   "crl": "http://crl.harica.gr/HARICA-GEANT-TLS-E1.crl",
-  "crl_entries": 130829,
-  "crl_file_size": 6355283,
+  "crl_entries": 92442,
+  "crl_file_size": 4474167,
   "ip": "2001:718:ff05:206::147",
   "issuer": "CN=GEANT TLS ECC 1,O=Hellenic Academic and Research Institutions CA,C=GR",
   "issuer_cn": "GEANT TLS ECC 1",
-  "not_after": "2027-02-03T14:52:56Z",
-  "not_before": "2026-07-19T14:52:57Z",
-  "revocation_date": "2026-07-25T11:02:36Z",
-  "revocation_reason": "Superseded",
-  "revoked": true,
-  "serial": "12fcc79b4e56a9650939c29288d0a1fe",
+  "not_after": "2027-06-17T17:46:27Z",
+  "not_before": "2026-11-30T17:46:28Z",
+  "public_key": "EC P-384",
+  "public_key_algorithm": "id-ecPublicKey",
+  "public_key_bits": 384,
+  "public_key_curve": "P-384",
+  "revoked": false,
+  "serial": "081ba0c5fb60a52ce2a48af2abca7d86",
   "subject": "CN=*.test.eduteams.org",
   "subject_alt_names": [
-    "*.test.eduteams.org",
-    "test.eduteams.org"
+    "*.test.eduteams.org"
   ],
   "subject_cn": "*.test.eduteams.org",
-  "timestamp": "2026-07-29T16:38:27Z"
+  "timestamp": "2026-12-04T09:55:34Z"
 }
 ```
 
-# Combining things
+## Combining things
 
 The `genx509.sh` and `cert-info.sh` script can be combined:
-
 
 ```console
 # Fetch info on a current cert, and generate a new key and CSR using the
